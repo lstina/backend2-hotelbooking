@@ -62,7 +62,7 @@ public class BookingService {
 
         Room room = roomRepository.findById(request.roomId()).orElseThrow(() -> new NotFoundException("Rummet finns inte"));
 
-        Validations.validateDateRange(request.startDate(), request.endDate());
+        validateBookingDates(request.startDate(), request.endDate());
         validateRoomAvailability(request.roomId(), request.startDate(), request.endDate(), null);
         validateExtraBed(room, request.extraBed());
 
@@ -106,7 +106,7 @@ public class BookingService {
     @Transactional
     public Booking changeBookingDate(CreateBookingRequest request, Long bookingId) {
 
-        Validations.validateDateRange(request.startDate(), request.endDate());
+        validateBookingDates(request.startDate(), request.endDate());
         validateRoomAvailability(request.roomId(), request.startDate(), request.endDate(), bookingId);
 
         Booking booking = bookingRepository.findById(bookingId).orElseThrow(() -> new NotFoundException("Booking finns inte"));
@@ -114,6 +114,13 @@ public class BookingService {
         booking.setEndDate(request.endDate());
 
         return bookingRepository.save(booking);
+    }
+
+    private void validateBookingDates(LocalDate start, LocalDate end) {
+        Validations.validateDateRange(start, end);
+        if (start.isBefore(LocalDate.now())) {
+            throw new BadRequestException("Startdatum kan inte vara bakåt i tiden");
+        }
     }
 
     @Transactional
