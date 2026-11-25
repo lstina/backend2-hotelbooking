@@ -9,6 +9,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+import static org.example.pensionat.customer.service.CustomerService.CUSTOMER_ID_SESSION_ATTRIBUTE;
+
 @RestController
 @RequestMapping("/api/bookings")
 @CrossOrigin(origins = "*")
@@ -31,12 +33,14 @@ public class BookingRestController {
     }
 
     @PatchMapping("/{id}/cancel")
-    public Booking cancelBooking(@PathVariable Long id) {
-        return bookingService.cancelBooking(id);
+    public Booking cancelBooking(@PathVariable Long id,
+                                 @SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId) {
+        return bookingService.cancelBooking(id, customerId);
     }
 
     @PatchMapping("/{id}/changedate")
-    public Booking changedateBooking(@RequestBody @Valid CreateBookingRequest request, @PathVariable Long id) {
-        return bookingService.changeBookingDate(request, id);
+    public Booking changedateBooking(@RequestBody @Valid CreateBookingRequest request, @PathVariable Long id,
+                                     @SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId) {
+        return bookingService.changeBookingDate(id, customerId, request.startDate(), request.endDate());
     }
 }

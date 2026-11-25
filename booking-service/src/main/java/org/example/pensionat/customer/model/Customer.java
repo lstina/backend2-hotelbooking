@@ -1,5 +1,6 @@
 package org.example.pensionat.customer.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -39,6 +40,7 @@ public class Customer {
         this.password = password;
     }
 
+    @JsonIgnore
     public String getPassword() {
         return password;
     }

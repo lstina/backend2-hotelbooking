@@ -13,7 +13,9 @@ import org.example.pensionat.room.RoomType;
 import org.example.pensionat.room.model.Room;
 import org.example.pensionat.room.repository.RoomRepository;
 import org.example.pensionat.utils.Validations;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.temporal.ChronoUnit;
 
@@ -72,9 +74,9 @@ public class BookingService {
     }
 
     @Transactional
-    public Booking cancelBooking(Long bookingId) {
+    public Booking cancelBooking(Long bookingId, Long customerId) {
 
-        Booking booking = bookingRepository.findById(bookingId).orElseThrow(() -> new NotFoundException("Booking finns inte"));
+        Booking booking = getOwnedBooking(bookingId, customerId);
 
         booking.setStatus(BookingStatus.CANCELLED);
         return bookingRepository.save(booking);
@@ -104,14 +106,14 @@ public class BookingService {
     }
 
     @Transactional
-    public Booking changeBookingDate(CreateBookingRequest request, Long bookingId) {
+    public Booking changeBookingDate(Long bookingId, Long customerId, LocalDate startDate, LocalDate endDate) {
 
-        validateBookingDates(request.startDate(), request.endDate());
-        validateRoomAvailability(request.roomId(), request.startDate(), request.endDate(), bookingId);
+        Booking booking = getOwnedBooking(bookingId, customerId);
+        validateBookingDates(startDate, endDate);
+        validateRoomAvailability(booking.getRoom().getId(), startDate, endDate, bookingId);
 
-        Booking booking = bookingRepository.findById(bookingId).orElseThrow(() -> new NotFoundException("Booking finns inte"));
-        booking.setStartDate(request.startDate());
-        booking.setEndDate(request.endDate());
+        booking.setStartDate(startDate);
+        booking.setEndDate(endDate);
 
         return bookingRepository.save(booking);
     }
@@ -138,7 +140,15 @@ public class BookingService {
         bookingRepository.saveAll(bookings);
     }
 
-    public Booking getBookingById(Long bookingId) {
-        return bookingRepository.findById(bookingId).orElseThrow(() -> new NotFoundException("Booking finns inte"));
+    public Booking getOwnedBooking(Long bookingId, Long customerId) {
+        if (customerId == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Du måste logga in");
+        }
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new NotFoundException("Bokningen finns inte"));
+        if (booking.getCustomer().getId() != customerId) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Du har inte tillgång till bokningen");
+        }
+        return booking;
     }
 }

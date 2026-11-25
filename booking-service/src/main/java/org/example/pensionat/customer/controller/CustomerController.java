@@ -1,20 +1,24 @@
 package org.example.pensionat.customer.controller;
 
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import org.example.pensionat.booking.BookingStatus;
 import org.example.pensionat.booking.model.Booking;
 import org.example.pensionat.booking.service.BookingService;
 import org.example.pensionat.customer.model.CreateCustomerRequest;
 import org.example.pensionat.customer.model.Customer;
+import org.example.pensionat.customer.model.UpdateCustomerRequest;
 import org.example.pensionat.customer.service.CustomerService;
 import org.example.pensionat.room.model.Room;
 import org.example.pensionat.room.service.RoomService;
-import org.example.pensionat.utils.encoder.Encoder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
+
+import static org.example.pensionat.customer.service.CustomerService.CUSTOMER_ID_SESSION_ATTRIBUTE;
 
 @Controller
 @RequestMapping("/customers")
@@ -31,8 +35,12 @@ public class CustomerController {
     }
 
     @GetMapping
-    public String customers(Model model) {
-        Customer active = customerService.activeCustomer;
+    public String customers(@SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
+                            Model model) {
+        Customer active = customerService.getCustomerById(customerId);
+        if (active == null) {
+            return "redirect:/";
+        }
         List<Booking> currentBookings = bookingService.getBookingByCustomerId(active.getId());
         model.addAttribute(
                 "bookings", currentBookings
@@ -70,36 +78,24 @@ public class CustomerController {
     public String editCustomer(@RequestParam String firstName,
                                @RequestParam String lastName,
                                @RequestParam String phoneNumber,
-                               @RequestParam String password,
-                               @RequestParam String newPassword,
+                               @RequestParam(defaultValue = "") String password,
+                               @RequestParam(defaultValue = "") String newPassword,
+                               @SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
                                RedirectAttributes redirect) {
 
-        if (customerService.checkPassword(password, newPassword)) {
+        Customer customer = customerService.getCustomerById(customerId);
+        if (customer == null) {
+            return "redirect:/";
+        }
 
-            CreateCustomerRequest request = new CreateCustomerRequest(
-                    firstName,
-                    lastName,
-                    customerService.activeCustomer.getEmail(),
-                    phoneNumber,
-                    newPassword
-            );
-            customerService.updateProfile(request, true);
-            redirect.addFlashAttribute("message", "Profilen uppdaterad och lösenord ändrat");
+        UpdateCustomerRequest request = new UpdateCustomerRequest(firstName, lastName, phoneNumber, password, newPassword);
+        if (customerService.updateProfile(customer, request)) {
+            String message = "Profilen uppdaterad";
+            if (!newPassword.isBlank()) {
+                message = "Profilen uppdaterad och lösenord ändrat";
+            }
+            redirect.addFlashAttribute("message", message);
             redirect.addFlashAttribute("color", "success");
-
-        } else if (password.isBlank() && newPassword.isBlank()) {
-
-            CreateCustomerRequest request = new CreateCustomerRequest(
-                    firstName,
-                    lastName,
-                    customerService.activeCustomer.getEmail(),
-                    phoneNumber,
-                    customerService.activeCustomer.getPassword()
-            );
-            customerService.updateProfile(request, false);
-            redirect.addFlashAttribute("message", "Profilen uppdaterad");
-            redirect.addFlashAttribute("color", "success");
-
         } else {
             redirect.addFlashAttribute("message", "Profilen uppdaterades inte, försök igen");
             redirect.addFlashAttribute("color", "error");
@@ -108,10 +104,14 @@ public class CustomerController {
     }
 
     @GetMapping("/edit")
-    public String editCustomer(Model model) {
-        customerService.activeCustomer = customerService.getCustomerById(customerService.activeCustomer.getId());
+    public String editCustomer(@SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
+                               Model model) {
+        Customer customer = customerService.getCustomerById(customerId);
+        if (customer == null) {
+            return "redirect:/";
+        }
 
-        model.addAttribute("customer", customerService.activeCustomer);
+        model.addAttribute("customer", customer);
         return "customer-edit";
     }
 
@@ -121,7 +121,8 @@ public class CustomerController {
             @RequestParam String lastName,
             @RequestParam String email,
             @RequestParam String phoneNumber,
-            @RequestParam String password
+            @RequestParam String password,
+            HttpServletRequest servletRequest
     ) {
 
         CreateCustomerRequest request = new CreateCustomerRequest(
@@ -132,7 +133,8 @@ public class CustomerController {
                 password
         );
 
-        customerService.createCustomer(request);
+        Customer customer = customerService.createCustomer(request);
+        signIn(servletRequest, customer);
 
         return "redirect:/customers";
     }
@@ -151,6 +153,7 @@ public class CustomerController {
             @RequestParam String endDate,
             @RequestParam boolean extraBed,
 
+            HttpServletRequest servletRequest,
             Model model
 
     ) {
@@ -165,7 +168,7 @@ public class CustomerController {
 
         Customer customer = customerService.createCustomer(request);
 
-        customerService.activeCustomer = customer;
+        signIn(servletRequest, customer);
 
         Room room = roomService.getRoomById(roomId);
 
@@ -191,23 +194,30 @@ public class CustomerController {
     public String login(
             @RequestParam String email,
             @RequestParam String password,
+            HttpServletRequest servletRequest,
             Model model
     ) {
-        if (!customerService.loginCustomer(email, password)) {
+        Customer customer = customerService.loginCustomer(email, password);
+        if (customer == null) {
             model.addAttribute("loginError", "Fel användarnman eller lösen");
             model.addAttribute("title", "Välkommen till Hotellbokning");
             model.addAttribute("subtitle", "Sök lediga rum och boka");
             return "index";
         }
+        signIn(servletRequest, customer);
         return "redirect:/customers";
     }
 
     @PostMapping("/delete")
-    public String deleteCustomer(Model model) {
-        boolean deleted = customerService.deleteActiveCustomer();
+    public String deleteCustomer(@SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
+                                 HttpSession session, Model model) {
+        Customer active = customerService.getCustomerById(customerId);
+        if (active == null) {
+            return "redirect:/";
+        }
+        boolean deleted = customerService.deleteCustomer(active);
 
         if (!deleted) {
-            Customer active = customerService.activeCustomer;
             List<Booking> currentBookings = bookingService.getBookingByCustomerId(active.getId());
 
             model.addAttribute("customer", active);
@@ -220,14 +230,24 @@ public class CustomerController {
         model.addAttribute("successMessage", "Ditt konto har raderats");
         model.addAttribute("title", "Välkommen till Hotellbokning");
         model.addAttribute("subtitle", "Sök lediga rum och boka");
-        model.addAttribute("activeCustomer", customerService.activeCustomer);
+        session.invalidate();
+        model.addAttribute("activeCustomer", null);
         return "index";
     }
 
     @GetMapping("/logout")
-    public String logout() {
-        customerService.activeCustomer = null;
+    public String logout(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
         return "redirect:/";
+    }
+
+    private void signIn(HttpServletRequest request, Customer customer) {
+        HttpSession session = request.getSession();
+        request.changeSessionId();
+        session.setAttribute(CUSTOMER_ID_SESSION_ATTRIBUTE, customer.getId());
     }
 }
 

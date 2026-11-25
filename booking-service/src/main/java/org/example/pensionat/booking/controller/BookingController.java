@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 
+import static org.example.pensionat.customer.service.CustomerService.CUSTOMER_ID_SESSION_ATTRIBUTE;
+
 
 @Controller
 @RequestMapping("/bookings")
@@ -36,10 +38,16 @@ public class BookingController {
             @RequestParam String startDate,
             @RequestParam String endDate,
             @RequestParam(defaultValue = "false") boolean extraBed,
+            @SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
             Model model
     ) {
 
-        Customer activeCustomer = customerService.activeCustomer;
+        Customer activeCustomer = customerService.getCustomerById(customerId);
+
+        model.addAttribute("roomId", roomId);
+        model.addAttribute("startDate", startDate);
+        model.addAttribute("endDate", endDate);
+        model.addAttribute("extraBed", extraBed);
 
         if (activeCustomer == null) {
             return "customer-form";
@@ -55,10 +63,6 @@ public class BookingController {
 
         model.addAttribute("customer", activeCustomer);
         model.addAttribute("room", room);
-        model.addAttribute("roomId", roomId);
-        model.addAttribute("startDate", startDate);
-        model.addAttribute("endDate", endDate);
-        model.addAttribute("extraBed", extraBed);
         model.addAttribute("totalPrice", totalPrice);
 
         return "booking-form";
@@ -71,13 +75,17 @@ public class BookingController {
             @RequestParam LocalDate startDate,
             @RequestParam LocalDate endDate,
             @RequestParam(defaultValue = "false") boolean extraBed,
+            @SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
             Model model
     ) {
 
-        Customer activeCustomer = customerService.activeCustomer;
+        Customer activeCustomer = customerService.getCustomerById(customerId);
 
         if (activeCustomer == null) {
-
+            model.addAttribute("roomId", roomId);
+            model.addAttribute("startDate", startDate);
+            model.addAttribute("endDate", endDate);
+            model.addAttribute("extraBed", extraBed);
             return "customer-form";
         }
 
@@ -103,9 +111,10 @@ public class BookingController {
     @PostMapping("/cancel/{id}")
     public String cancelBooking(
             @PathVariable Long id,
+            @SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
             Model model
     ) {
-        bookingService.cancelBooking(id);
+        bookingService.cancelBooking(id, customerId);
 
         model.addAttribute(
                 "message",
@@ -118,9 +127,10 @@ public class BookingController {
     @GetMapping("/changedate/{id}")
     public String changedate(
             @PathVariable Long id,
+            @SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
             Model model
     ) {
-        Booking booking = bookingService.getBookingById(id);
+        Booking booking = bookingService.getOwnedBooking(id, customerId);
         model.addAttribute("booking", booking);
         return "customers-date-selection";
     }
@@ -131,20 +141,10 @@ public class BookingController {
             @PathVariable("id") Long bookingId,
             @RequestParam LocalDate startDate,
             @RequestParam LocalDate endDate,
+            @SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
             Model model
     ) {
-        Booking booking = bookingService.getBookingById(bookingId);
-
-        CreateBookingRequest request =
-                new CreateBookingRequest(
-                        booking.getCustomer().getId(),
-                        booking.getRoom().getId(),
-                        startDate,
-                        endDate,
-                        booking.isExtraBed()
-                );
-
-        bookingService.changeBookingDate(request, bookingId);
+        bookingService.changeBookingDate(bookingId, customerId, startDate, endDate);
 
         model.addAttribute(
                 "message",

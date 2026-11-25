@@ -4,6 +4,7 @@ import org.example.pensionat.booking.BookingStatus;
 import org.example.pensionat.booking.repository.BookingRepository;
 import org.example.pensionat.customer.model.CreateCustomerRequest;
 import org.example.pensionat.customer.model.Customer;
+import org.example.pensionat.customer.model.UpdateCustomerRequest;
 import org.example.pensionat.booking.model.Booking;
 import org.example.pensionat.customer.repository.CustomerRepository;
 import org.example.pensionat.utils.encoder.Encoder;
@@ -14,9 +15,10 @@ import java.util.List;
 @Service
 public class CustomerService {
 
+    public static final String CUSTOMER_ID_SESSION_ATTRIBUTE = "customerId";
+
     private final CustomerRepository customerRepository;
     private final BookingRepository bookingRepository;
-    public Customer activeCustomer;
 
     public CustomerService(CustomerRepository customerRepository, BookingRepository bookingRepository) {
         this.customerRepository = customerRepository;
@@ -27,7 +29,10 @@ public class CustomerService {
         return customerRepository.findAll();
     }
 
-    public Customer getCustomerById(long customerId) {
+    public Customer getCustomerById(Long customerId) {
+        if (customerId == null) {
+            return null;
+        }
         return customerRepository.findById(customerId).orElse(null);
     }
 
@@ -36,67 +41,43 @@ public class CustomerService {
         return customerRepository.save(customer);
     }
 
-    public boolean loginCustomer(String email, String password) {
+    public Customer loginCustomer(String email, String password) {
 
         if (email == null || email.isBlank()) {
-            return false;
+            return null;
         }
         if (password == null || password.isBlank()) {
-            return false;
+            return null;
         }
 
-        try {
-            Customer customer = customerRepository.findByEmail(email);
-            if (customer == null) {
-                return false;
-            }
-
-            String dbPassword = customer.getPassword();
-
-            if (!Encoder.checkPassword(password, dbPassword)) {
-                return false;
-            }
-            activeCustomer = customer;
-
-        } catch (NullPointerException e) {
-            return false;
+        Customer customer = customerRepository.findByEmail(email);
+        if (customer == null || !Encoder.checkPassword(password, customer.getPassword())) {
+            return null;
         }
-        return true;
+        return customer;
     }
 
-    public void updateProfile(CreateCustomerRequest request, boolean changePassword) {
-        Customer customer = customerRepository.findByEmail(request.email());
+    public boolean updateProfile(Customer customer, UpdateCustomerRequest request) {
+        boolean currentPasswordGiven = request.currentPassword() != null && !request.currentPassword().isBlank();
+        boolean newPasswordGiven = request.newPassword() != null && !request.newPassword().isBlank();
+        if (currentPasswordGiven != newPasswordGiven) {
+            return false;
+        }
+        if (newPasswordGiven) {
+            if (!Encoder.checkPassword(request.currentPassword(), customer.getPassword())) {
+                return false;
+            }
+            customer.setPassword(Encoder.hashPassword(request.newPassword()));
+        }
+
         customer.setFirstName(request.firstName());
         customer.setLastName(request.lastName());
         customer.setPhoneNumber(request.phoneNumber());
-        if (changePassword) {
-            customer.setPassword(Encoder.hashPassword(request.password()));
-        } else {
-            customer.setPassword(request.password());
-        }
         customerRepository.save(customer);
-
-        activeCustomer = customer;
+        return true;
     }
 
-    public boolean checkPassword(String password, String newPassword) {
-
-        if (password == null || password.isBlank()) {
-            return false;
-        }
-        if (newPassword == null || newPassword.isBlank()) {
-            return false;
-        }
-        Customer customer = customerRepository.findByEmail(activeCustomer.getEmail());
-        return Encoder.checkPassword(password, customer.getPassword());
-    }
-
-    public boolean deleteActiveCustomer() {
-        Customer customer = activeCustomer;
-
-        if (customer == null) {
-            return false;
-        }
+    public boolean deleteCustomer(Customer customer) {
         boolean hasActiveBookings = bookingRepository.existsByCustomer_IdAndStatus(customer.getId(), BookingStatus.ACTIVE);
 
         if (hasActiveBookings) {
@@ -105,8 +86,6 @@ public class CustomerService {
         List<Booking> bookings = bookingRepository.findByCustomerId(customer.getId());
         bookingRepository.deleteAll(bookings);
         customerRepository.delete(customer);
-        activeCustomer = null;
-
         return true;
     }
 }

@@ -88,12 +88,12 @@ class CustomerServiceTest {
 
         when(customerRepository.findByEmail("yahja@test.se")).thenReturn(customer1);
 
-        boolean result = customerService.loginCustomer(
+        Customer result = customerService.loginCustomer(
                 "yahja@test.se",
                 "hoppa"
         );
 
-        assertTrue(result);
+        assertSame(customer1, result);
 
         verify(customerRepository).findByEmail("yahja@test.se");
     }
@@ -103,12 +103,12 @@ class CustomerServiceTest {
 
         when(customerRepository.findByEmail("yahja@test.se")).thenReturn(customer1);
 
-        boolean result = customerService.loginCustomer(
+        Customer result = customerService.loginCustomer(
                 "yahja@test.se",
                 "hoppaFEL"
         );
 
-        assertFalse(result);
+        assertNull(result);
 
         verify(customerRepository).findByEmail("yahja@test.se");
     }
