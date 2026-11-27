@@ -96,7 +96,7 @@ public class BookingService {
             boolean overlap = !start.isAfter(existingBooking.getEndDate()) && !end.isBefore(existingBooking.getStartDate());
 
             if (overlap) {
-                throw new BadRequestException("Rummet är redan bokat under valt datum");
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Rummet är redan bokat under valt datum");
             }
         }
     }
