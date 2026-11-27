@@ -79,6 +79,10 @@
     <a th:href="@{/customers/logout}">
         <button type="button">Logga ut</button>
     </a>
+    <form th:action="@{/customers/delete}" method="post"
+          onsubmit="return confirm('Vill du radera ditt konto?');">
+        <button type="submit">Radera konto</button>
+    </form>
 </div>
 
 </body>

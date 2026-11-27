@@ -235,6 +235,21 @@ public class CustomerController {
         return "redirect:/customers";
     }
 
+    @PostMapping("/delete")
+    public String deleteCustomer(@SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
+                                 HttpServletRequest request, Model model) {
+        if (customerId == null) {
+            return "redirect:/";
+        }
+        customerClient.deleteCustomer(customerId);
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+        model.addAttribute("message", "Ditt konto har raderats");
+        return "booking-result";
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ModelAndView showCustomerError(ResponseStatusException exception) {
         ModelAndView view = new ModelAndView("booking-result");

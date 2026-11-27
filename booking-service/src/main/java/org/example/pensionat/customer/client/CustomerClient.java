@@ -7,6 +7,7 @@ import org.example.pensionat.customer.model.UpdateCustomerRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
@@ -54,6 +55,26 @@ public class CustomerClient {
                 .contentType(MediaType.APPLICATION_JSON).body(request));
     }
 
+    public void deleteCustomer(long id) {
+        try {
+            ResponseEntity<Void> response = restClient.delete()
+                    .uri("/api/customers/{id}", id)
+                    .retrieve()
+                    .toBodilessEntity();
+            if (response.getStatusCode() != HttpStatus.NO_CONTENT) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Kundtjänsten kunde inte bekräfta raderingen");
+            }
+        } catch (RestClientResponseException exception) {
+            if (exception.getStatusCode() == HttpStatus.CONFLICT) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Du har aktiva bokningar och kan inte radera ditt konto");
+            }
+            throw customerError(exception);
+        } catch (RestClientException exception) {
+            throw customerServiceUnavailable();
+        }
+    }
+
     private CustomerResponse readCustomer(RestClient.RequestHeadersSpec<?> request) {
         try {
             CustomerResponse customer = request.retrieve().body(CustomerResponse.class);
@@ -62,15 +83,24 @@ public class CustomerClient {
             }
             return customer;
         } catch (RestClientResponseException exception) {
-            throw switch (exception.getStatusCode().value()) {
-                case 400 -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kontrollera kunduppgifterna");
-                case 401 -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Kontrollera e-postadress och lösenord");
-                case 404 -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Kunden finns inte");
-                case 409 -> new ResponseStatusException(HttpStatus.CONFLICT, "E-postadressen är redan registrerad");
-                default -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Kundtjänsten svarade inte som väntat");
-            };
+            throw customerError(exception);
         } catch (RestClientException exception) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Kundtjänsten svarar inte just nu. Försök igen senare.");
+            throw customerServiceUnavailable();
         }
+    }
+
+    private ResponseStatusException customerError(RestClientResponseException exception) {
+        return switch (exception.getStatusCode().value()) {
+            case 400 -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kontrollera kunduppgifterna");
+            case 401 -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Kontrollera e-postadress och lösenord");
+            case 404 -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Kunden finns inte");
+            case 409 -> new ResponseStatusException(HttpStatus.CONFLICT, "E-postadressen är redan registrerad");
+            default -> new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Kundtjänsten svarade inte som väntat");
+        };
+    }
+
+    private ResponseStatusException customerServiceUnavailable() {
+        return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                "Kundtjänsten svarar inte just nu. Försök igen senare.");
     }
 }

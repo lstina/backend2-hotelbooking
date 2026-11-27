@@ -1,5 +1,6 @@
 package org.example.customerservice.customer.service;
 
+import org.example.customerservice.customer.client.BookingClient;
 import org.example.customerservice.customer.model.CreateCustomerRequest;
 import org.example.customerservice.customer.model.Customer;
 import org.example.customerservice.customer.model.CustomerResponse;
@@ -22,13 +23,25 @@ public class CustomerService {
     private static final int MAX_PASSWORD_BYTES = 72;
 
     private final CustomerRepository customerRepository;
+    private final BookingClient bookingClient;
 
-    public CustomerService(CustomerRepository customerRepository) {
+    public CustomerService(CustomerRepository customerRepository, BookingClient bookingClient) {
         this.customerRepository = customerRepository;
+        this.bookingClient = bookingClient;
     }
 
     public CustomerResponse getCustomer(long id) {
         return CustomerResponse.from(findCustomer(id));
+    }
+
+    @Transactional
+    public void deleteCustomer(long id) {
+        Customer customer = findCustomer(id);
+        if (bookingClient.hasActiveBookings(id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Kunden har aktiva bokningar och kan inte raderas");
+        }
+        customerRepository.delete(customer);
     }
 
     public CustomerResponse createCustomer(CreateCustomerRequest request) {

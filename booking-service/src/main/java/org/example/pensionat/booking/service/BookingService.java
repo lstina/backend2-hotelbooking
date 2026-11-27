@@ -45,6 +45,11 @@ public class BookingService {
         return bookingRepository.findByCustomerId(customerId);
     }
 
+    public boolean hasActiveBookings(long customerId) {
+        return bookingRepository.existsByCustomerIdAndStatusAndEndDateGreaterThanEqual(
+                customerId, BookingStatus.ACTIVE, LocalDate.now());
+    }
+
     public int getTotalPrice(Room room, LocalDate startDate, LocalDate endDate, boolean extraBed) {
 
         long numberOfNights = ChronoUnit.DAYS.between(startDate, endDate);

@@ -40,6 +40,14 @@ public class BookingRestController {
         return bookingService.getAllBookings();
     }
 
+    @GetMapping("/customers/{customerId}/active")
+    public boolean hasActiveBookings(@PathVariable long customerId) {
+        if (customerId <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Kund-id måste vara större än noll");
+        }
+        return bookingService.hasActiveBookings(customerId);
+    }
+
     @PatchMapping("/{id}/cancel")
     public Booking cancelBooking(@PathVariable Long id,
                                  @SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId) {
