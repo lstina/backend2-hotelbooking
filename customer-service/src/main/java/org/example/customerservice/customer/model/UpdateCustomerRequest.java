@@ -1,6 +1,7 @@
 package org.example.customerservice.customer.model;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record UpdateCustomerRequest(
@@ -13,10 +14,15 @@ public record UpdateCustomerRequest(
         String lastName,
 
         @NotBlank(message = "Telefonnummer måste anges")
-        @Size(max = 255, message = "Telefonnumret får vara högst 255 tecken")
+        @Pattern(regexp = "[0-9()+-]{1,20}", message = "Fyll i giltigt nummer")
         String phoneNumber,
 
         String currentPassword,
         String newPassword
 ) {
+    public UpdateCustomerRequest {
+        if (phoneNumber != null) {
+            phoneNumber = phoneNumber.strip();
+        }
+    }
 }

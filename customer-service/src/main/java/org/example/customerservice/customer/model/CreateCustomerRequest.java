@@ -2,6 +2,7 @@ package org.example.customerservice.customer.model;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 public record CreateCustomerRequest(
@@ -19,7 +20,7 @@ public record CreateCustomerRequest(
         String email,
 
         @NotBlank(message = "Telefonnummer måste anges")
-        @Size(max = 255, message = "Telefonnumret får vara högst 255 tecken")
+        @Pattern(regexp = "[0-9()+-]{1,20}", message = "Fyll i giltigt nummer")
         String phoneNumber,
 
         @NotBlank(message = "Lösenord måste anges")
@@ -28,6 +29,9 @@ public record CreateCustomerRequest(
     public CreateCustomerRequest {
         if (email != null) {
             email = email.strip();
+        }
+        if (phoneNumber != null) {
+            phoneNumber = phoneNumber.strip();
         }
     }
 }

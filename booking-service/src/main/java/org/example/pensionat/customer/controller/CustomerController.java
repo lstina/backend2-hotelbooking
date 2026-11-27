@@ -13,7 +13,7 @@ import org.example.pensionat.customer.model.LoginRequest;
 import org.example.pensionat.customer.model.UpdateCustomerRequest;
 import org.example.pensionat.customer.service.CustomerService;
 import org.example.pensionat.room.model.Room;
-import org.example.pensionat.room.service.RoomService;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -22,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.time.LocalDate;
 import java.util.List;
 
 import static org.example.pensionat.customer.service.CustomerService.CUSTOMER_ID_SESSION_ATTRIBUTE;
@@ -33,14 +34,12 @@ public class CustomerController {
     private final CustomerService customerService;
     private final CustomerClient customerClient;
     private final BookingService bookingService;
-    private final RoomService roomService;
 
     public CustomerController(CustomerService customerService, CustomerClient customerClient,
-                              BookingService bookingService, RoomService roomService) {
+                              BookingService bookingService) {
         this.customerService = customerService;
         this.customerClient = customerClient;
         this.bookingService = bookingService;
-        this.roomService = roomService;
     }
 
     @GetMapping
@@ -68,13 +67,14 @@ public class CustomerController {
     public String showCustomerForm(
 
             @RequestParam Long roomId,
-            @RequestParam String startDate,
-            @RequestParam String endDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam(defaultValue = "false") boolean extraBed,
 
             Model model
     ) {
 
+        bookingService.validateBookingDetails(roomId, startDate, endDate, extraBed);
         model.addAttribute("roomId", roomId);
         model.addAttribute("startDate", startDate);
         model.addAttribute("endDate", endDate);
@@ -161,8 +161,8 @@ public class CustomerController {
             @RequestParam String password,
 
             @RequestParam Long roomId,
-            @RequestParam String startDate,
-            @RequestParam String endDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam boolean extraBed,
 
             HttpServletRequest servletRequest,
@@ -179,14 +179,12 @@ public class CustomerController {
                 password
         );
 
-        Room room = roomService.getRoomById(roomId);
-
-        int totalPrice = bookingService.getTotalPrice(
-                room,
-                java.time.LocalDate.parse(startDate),
-                java.time.LocalDate.parse(endDate),
-                extraBed
-        );
+        Room room = bookingService.validateBookingDetails(roomId, startDate, endDate, extraBed);
+        int totalPrice = bookingService.getTotalPrice(room, startDate, endDate, extraBed);
+        model.addAttribute("roomId", roomId);
+        model.addAttribute("startDate", startDate);
+        model.addAttribute("endDate", endDate);
+        model.addAttribute("extraBed", extraBed);
 
         CustomerResponse customer;
         try {
@@ -198,16 +196,12 @@ public class CustomerController {
             model.addAttribute("lastName", lastName);
             model.addAttribute("email", email);
             model.addAttribute("phoneNumber", phoneNumber);
-            return showCustomerForm(roomId, startDate, endDate, extraBed, model);
+            return "customer-form";
         }
         signIn(servletRequest, customer);
 
         model.addAttribute("customer", customer);
         model.addAttribute("room", room);
-        model.addAttribute("roomId", roomId);
-        model.addAttribute("startDate", startDate);
-        model.addAttribute("endDate", endDate);
-        model.addAttribute("extraBed", extraBed);
         model.addAttribute("totalPrice", totalPrice);
 
         return "booking-form";

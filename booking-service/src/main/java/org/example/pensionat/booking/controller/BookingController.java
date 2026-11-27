@@ -7,8 +7,8 @@ import org.example.pensionat.booking.service.BookingService;
 import org.example.pensionat.customer.model.CustomerResponse;
 import org.example.pensionat.customer.service.CustomerService;
 import org.example.pensionat.room.model.Room;
-import org.example.pensionat.room.service.RoomService;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -25,20 +25,18 @@ public class BookingController {
 
     private final BookingService bookingService;
     private final CustomerService customerService;
-    private final RoomService roomService;
 
-    public BookingController(BookingService bookingService, CustomerService customerService, RoomService roomService) {
+    public BookingController(BookingService bookingService, CustomerService customerService) {
         this.bookingService = bookingService;
         this.customerService = customerService;
-        this.roomService = roomService;
     }
 
     @GetMapping("/form")
     public String showBookingForm(
 
             @RequestParam Long roomId,
-            @RequestParam String startDate,
-            @RequestParam String endDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam(defaultValue = "false") boolean extraBed,
             @SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
             HttpServletResponse response,
@@ -54,6 +52,7 @@ public class BookingController {
             return "booking-result";
         }
 
+        Room room = bookingService.validateBookingDetails(roomId, startDate, endDate, extraBed);
         model.addAttribute("roomId", roomId);
         model.addAttribute("startDate", startDate);
         model.addAttribute("endDate", endDate);
@@ -63,13 +62,7 @@ public class BookingController {
             return "customer-form";
         }
 
-        Room room = roomService.getRoomById(roomId);
-        int totalPrice = bookingService.getTotalPrice(
-                room,
-                LocalDate.parse(startDate),
-                LocalDate.parse(endDate),
-                extraBed
-        );
+        int totalPrice = bookingService.getTotalPrice(room, startDate, endDate, extraBed);
 
         model.addAttribute("customer", activeCustomer);
         model.addAttribute("room", room);
@@ -82,8 +75,8 @@ public class BookingController {
     public String createBooking(
 
             @RequestParam Long roomId,
-            @RequestParam LocalDate startDate,
-            @RequestParam LocalDate endDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @RequestParam(defaultValue = "false") boolean extraBed,
             @SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
             HttpServletResponse response,
@@ -91,6 +84,7 @@ public class BookingController {
     ) {
 
         if (customerId == null) {
+            bookingService.validateBookingDetails(roomId, startDate, endDate, extraBed);
             model.addAttribute("roomId", roomId);
             model.addAttribute("startDate", startDate);
             model.addAttribute("endDate", endDate);
@@ -145,7 +139,7 @@ public class BookingController {
             @SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
             Model model
     ) {
-        Booking booking = bookingService.getOwnedBooking(id, customerId);
+        Booking booking = bookingService.getBookingForDateChange(id, customerId);
         model.addAttribute("booking", booking);
         return "customers-date-selection";
     }
@@ -154,8 +148,8 @@ public class BookingController {
     public String changeDateBooking(
 
             @PathVariable("id") Long bookingId,
-            @RequestParam LocalDate startDate,
-            @RequestParam LocalDate endDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate,
             @SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
             Model model
     ) {

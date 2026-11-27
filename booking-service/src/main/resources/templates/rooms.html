@@ -9,16 +9,16 @@
 </head>
 
 <body>
-<div class="rooms-container">
+<div class="rooms-container" th:with="hasDates=${startDate != null and endDate != null}">
     <h1>Tillgängliga Rum</h1>
 
     <table>
         <thead>
         <tr>
             <th>Rumstyp</th>
-            <th th:if="${roomType.name() == 'DOUBLE'}">Extrasäng</th>
+            <th>Extrasäng</th>
             <th>Pris per natt</th>
-            <th>Boka</th>
+            <th th:if="${hasDates}">Boka</th>
         </tr>
         </thead>
 
@@ -30,20 +30,23 @@
                 <span th:text="' (' + ${room.description} + ')'"></span>
             </td>
 
-            <td th:if="${room.roomType.name() == 'DOUBLE'}">
-
-                <input type="checkbox"
-                       name="extraBed"
-                       value="true"
-                       th:form="${activeCustomer == null}
-                        ? 'bookingForm-' + ${room.id}
-                        : 'loggedInBookingForm-' + ${room.id}">
+            <td>
+                <th:block th:if="${room.roomType.name() == 'DOUBLE'}">
+                    <input th:if="${hasDates}"
+                           type="checkbox"
+                           name="extraBed"
+                           value="true"
+                           th:form="${activeCustomer == null}
+                            ? 'bookingForm-' + ${room.id}
+                            : 'loggedInBookingForm-' + ${room.id}">
+                    <span th:unless="${hasDates}">Ja</span>
+                </th:block>
             </td>
 
             <td th:text="${room.price} + ' kr'"></td>
 
             <!-- Boka -->
-            <td>
+            <td th:if="${hasDates}">
 
                 <!-- Ej inloggad -->
                 <form
@@ -97,7 +100,7 @@
         </tbody>
     </table>
 
-    <a href="/">Till startsidan</a>
+    <a th:href="@{/}" th:text="${hasDates ? 'Till startsidan' : 'Sök lediga rum'}">Till startsidan</a>
 </div>
 </body>
 </html>

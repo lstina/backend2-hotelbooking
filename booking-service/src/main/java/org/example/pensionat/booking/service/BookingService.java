@@ -63,12 +63,7 @@ public class BookingService {
 
     @Transactional
     public Booking createBooking(CreateBookingRequest request) {
-
-        Room room = roomRepository.findById(request.roomId()).orElseThrow(() -> new NotFoundException("Rummet finns inte"));
-
-        validateBookingDates(request.startDate(), request.endDate());
-        validateRoomAvailability(request.roomId(), request.startDate(), request.endDate(), null);
-        validateExtraBed(room, request.extraBed());
+        Room room = validateBookingDetails(request.roomId(), request.startDate(), request.endDate(), request.extraBed());
         customerClient.getCustomer(request.customerId());
 
         Booking booking = new Booking(request.customerId(), room, request.startDate(), request.endDate(), request.extraBed(), BookingStatus.ACTIVE);
@@ -76,10 +71,24 @@ public class BookingService {
         return bookingRepository.save(booking);
     }
 
+    public Room validateBookingDetails(Long roomId, LocalDate startDate, LocalDate endDate, boolean extraBed) {
+        if (roomId == null || roomId <= 0) {
+            throw new BadRequestException("Rums-id måste vara större än noll");
+        }
+        Room room = roomRepository.findById(roomId).orElseThrow(() -> new NotFoundException("Rummet finns inte"));
+        Validations.validateBookingDates(startDate, endDate);
+        validateRoomAvailability(roomId, startDate, endDate, null);
+        validateExtraBed(room, extraBed);
+        return room;
+    }
+
     @Transactional
     public Booking cancelBooking(Long bookingId, Long customerId) {
 
         Booking booking = getOwnedBooking(bookingId, customerId);
+        if (booking.getStatus() != BookingStatus.ACTIVE || booking.datePassed()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Bokningen kan inte avbokas");
+        }
 
         booking.setStatus(BookingStatus.CANCELLED);
         return bookingRepository.save(booking);
@@ -111,8 +120,8 @@ public class BookingService {
     @Transactional
     public Booking changeBookingDate(Long bookingId, Long customerId, LocalDate startDate, LocalDate endDate) {
 
-        Booking booking = getOwnedBooking(bookingId, customerId);
-        validateBookingDates(startDate, endDate);
+        Booking booking = getBookingForDateChange(bookingId, customerId);
+        Validations.validateBookingDates(startDate, endDate);
         validateRoomAvailability(booking.getRoom().getId(), startDate, endDate, bookingId);
 
         booking.setStartDate(startDate);
@@ -121,11 +130,12 @@ public class BookingService {
         return bookingRepository.save(booking);
     }
 
-    private void validateBookingDates(LocalDate start, LocalDate end) {
-        Validations.validateDateRange(start, end);
-        if (start.isBefore(LocalDate.now())) {
-            throw new BadRequestException("Startdatum kan inte vara bakåt i tiden");
+    public Booking getBookingForDateChange(Long bookingId, Long customerId) {
+        Booking booking = getOwnedBooking(bookingId, customerId);
+        if (booking.getStatus() != BookingStatus.ACTIVE) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Datum kan bara ändras för aktiva bokningar");
         }
+        return booking;
     }
 
     @Transactional
@@ -143,9 +153,12 @@ public class BookingService {
         bookingRepository.saveAll(bookings);
     }
 
-    public Booking getOwnedBooking(Long bookingId, Long customerId) {
+    private Booking getOwnedBooking(Long bookingId, Long customerId) {
         if (customerId == null) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Du måste logga in");
+        }
+        if (bookingId == null || bookingId <= 0) {
+            throw new BadRequestException("Boknings-id måste vara större än noll");
         }
         Booking booking = bookingRepository.findById(bookingId)
                 .orElseThrow(() -> new NotFoundException("Bokningen finns inte"));
