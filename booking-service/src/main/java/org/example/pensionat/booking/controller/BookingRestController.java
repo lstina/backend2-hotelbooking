@@ -6,6 +6,7 @@ import org.example.pensionat.booking.model.CreateBookingRequest;
 import org.example.pensionat.booking.service.BookingService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -23,7 +24,14 @@ public class BookingRestController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Booking createBooking(@RequestBody @Valid CreateBookingRequest request) {
+    public Booking createBooking(@RequestBody @Valid CreateBookingRequest request,
+                                 @SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId) {
+        if (customerId == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Du måste logga in");
+        }
+        if (!customerId.equals(request.customerId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Du kan bara boka åt dig själv");
+        }
         return bookingService.createBooking(request);
     }
 

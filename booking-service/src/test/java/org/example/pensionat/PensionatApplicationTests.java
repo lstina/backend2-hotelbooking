@@ -22,14 +22,14 @@ class PensionatApplicationTests {
 
         @Bean
         DataSource testDataSource() {
-            String password = System.getenv("BACKEND2_TEST_DB_PASSWORD");
+            String password = System.getenv("BACKEND2_BOOKING_TEST_DB_PASSWORD");
             if (password == null || password.isBlank()) {
-                throw new IllegalStateException("Ange BACKEND2_TEST_DB_PASSWORD för att köra databastestet.");
+                throw new IllegalStateException("Ange BACKEND2_BOOKING_TEST_DB_PASSWORD för att köra databastestet.");
             }
 
             return new DriverManagerDataSource(
-                    "jdbc:mysql://localhost:3306/backend2_test",
-                    "backend2_test_app",
+                    "jdbc:mysql://localhost:3306/backend2_booking_test",
+                    "backend2_booking_test_app",
                     password
             );
         }

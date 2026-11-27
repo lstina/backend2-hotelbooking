@@ -35,7 +35,7 @@ public class RoomController {
     public String rooms(@SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
                         Model model) {
         model.addAttribute("rooms", roomService.getAllRooms());
-        model.addAttribute("activeCustomer", customerService.getCustomerById(customerId));
+        model.addAttribute("activeCustomer", customerService.getCustomerForPublicPage(customerId));
         return "rooms";
     }
 
@@ -47,7 +47,7 @@ public class RoomController {
             @SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
             Model model) {
 
-        model.addAttribute("activeCustomer", customerService.getCustomerById(customerId));
+        model.addAttribute("activeCustomer", customerService.getCustomerForPublicPage(customerId));
 
         if (startDate.isBlank() || endDate.isBlank()) {
             model.addAttribute("errorMessage", "Du måste välja datum för både incheckning och utcheckning!");

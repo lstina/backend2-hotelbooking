@@ -10,6 +10,7 @@
 <body>
 <div class="customer-form-container">
     <h1>Kundformulär</h1>
+    <p th:if="${errorMessage}" th:text="${errorMessage}" class="text-danger"></p>
 
     <form th:action="@{/customers/booking}" method="post" id="customer-form">
 
@@ -18,6 +19,7 @@
             <input type="text"
                    id="firstName"
                    name="firstName"
+                   th:value="${firstName}"
                    required>
             <small id="firstNameError" class="text-danger"></small>
         </div>
@@ -27,6 +29,7 @@
             <input type="text"
                    id="lastName"
                    name="lastName"
+                   th:value="${lastName}"
                    required>
             <small id="lastNameError" class="text-danger"></small>
         </div>
@@ -36,6 +39,7 @@
             <input type="text"
                    id="email"
                    name="email"
+                   th:value="${email}"
                    required>
             <small id="emailError" class="text-danger"></small>
         </div>
@@ -45,13 +49,14 @@
             <input type="text"
                    id="phoneNumber"
                    name="phoneNumber"
+                   th:value="${phoneNumber}"
                    required>
             <small id="phoneNumberError" class="text-danger"></small>
         </div>
 
         <div class="customer-contact-input">
             <label for="password">Lösenord</label>
-            <input type="text"
+            <input type="password"
                    id="password"
                    name="password"
                    required>

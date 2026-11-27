@@ -1,19 +1,25 @@
 package org.example.pensionat.customer.controller;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import org.example.pensionat.booking.BookingStatus;
 import org.example.pensionat.booking.model.Booking;
 import org.example.pensionat.booking.service.BookingService;
+import org.example.pensionat.customer.client.CustomerClient;
 import org.example.pensionat.customer.model.CreateCustomerRequest;
-import org.example.pensionat.customer.model.Customer;
+import org.example.pensionat.customer.model.CustomerResponse;
+import org.example.pensionat.customer.model.LoginRequest;
 import org.example.pensionat.customer.model.UpdateCustomerRequest;
 import org.example.pensionat.customer.service.CustomerService;
 import org.example.pensionat.room.model.Room;
 import org.example.pensionat.room.service.RoomService;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.util.List;
@@ -25,11 +31,14 @@ import static org.example.pensionat.customer.service.CustomerService.CUSTOMER_ID
 public class CustomerController {
 
     private final CustomerService customerService;
+    private final CustomerClient customerClient;
     private final BookingService bookingService;
     private final RoomService roomService;
 
-    public CustomerController(CustomerService customerService, BookingService bookingService, RoomService roomService) {
+    public CustomerController(CustomerService customerService, CustomerClient customerClient,
+                              BookingService bookingService, RoomService roomService) {
         this.customerService = customerService;
+        this.customerClient = customerClient;
         this.bookingService = bookingService;
         this.roomService = roomService;
     }
@@ -37,11 +46,11 @@ public class CustomerController {
     @GetMapping
     public String customers(@SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
                             Model model) {
-        Customer active = customerService.getCustomerById(customerId);
+        CustomerResponse active = customerService.getCustomerById(customerId);
         if (active == null) {
             return "redirect:/";
         }
-        List<Booking> currentBookings = bookingService.getBookingByCustomerId(active.getId());
+        List<Booking> currentBookings = bookingService.getBookingByCustomerId(active.id());
         model.addAttribute(
                 "bookings", currentBookings
         );
@@ -83,21 +92,24 @@ public class CustomerController {
                                @SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
                                RedirectAttributes redirect) {
 
-        Customer customer = customerService.getCustomerById(customerId);
-        if (customer == null) {
+        if (customerId == null) {
             return "redirect:/";
         }
 
         UpdateCustomerRequest request = new UpdateCustomerRequest(firstName, lastName, phoneNumber, password, newPassword);
-        if (customerService.updateProfile(customer, request)) {
+        try {
+            customerClient.updateCustomer(customerId, request);
             String message = "Profilen uppdaterad";
             if (!newPassword.isBlank()) {
                 message = "Profilen uppdaterad och lösenord ändrat";
             }
             redirect.addFlashAttribute("message", message);
             redirect.addFlashAttribute("color", "success");
-        } else {
-            redirect.addFlashAttribute("message", "Profilen uppdaterades inte, försök igen");
+        } catch (ResponseStatusException exception) {
+            if (exception.getStatusCode() == HttpStatus.SERVICE_UNAVAILABLE) {
+                throw exception;
+            }
+            redirect.addFlashAttribute("message", exception.getReason());
             redirect.addFlashAttribute("color", "error");
         }
         return "redirect:/customers/edit";
@@ -106,7 +118,7 @@ public class CustomerController {
     @GetMapping("/edit")
     public String editCustomer(@SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
                                Model model) {
-        Customer customer = customerService.getCustomerById(customerId);
+        CustomerResponse customer = customerService.getCustomerById(customerId);
         if (customer == null) {
             return "redirect:/";
         }
@@ -133,7 +145,7 @@ public class CustomerController {
                 password
         );
 
-        Customer customer = customerService.createCustomer(request);
+        CustomerResponse customer = customerClient.createCustomer(request);
         signIn(servletRequest, customer);
 
         return "redirect:/customers";
@@ -154,6 +166,7 @@ public class CustomerController {
             @RequestParam boolean extraBed,
 
             HttpServletRequest servletRequest,
+            HttpServletResponse response,
             Model model
 
     ) {
@@ -166,10 +179,6 @@ public class CustomerController {
                 password
         );
 
-        Customer customer = customerService.createCustomer(request);
-
-        signIn(servletRequest, customer);
-
         Room room = roomService.getRoomById(roomId);
 
         int totalPrice = bookingService.getTotalPrice(
@@ -178,6 +187,20 @@ public class CustomerController {
                 java.time.LocalDate.parse(endDate),
                 extraBed
         );
+
+        CustomerResponse customer;
+        try {
+            customer = customerClient.createCustomer(request);
+        } catch (ResponseStatusException exception) {
+            response.setStatus(exception.getStatusCode().value());
+            model.addAttribute("errorMessage", exception.getReason());
+            model.addAttribute("firstName", firstName);
+            model.addAttribute("lastName", lastName);
+            model.addAttribute("email", email);
+            model.addAttribute("phoneNumber", phoneNumber);
+            return showCustomerForm(roomId, startDate, endDate, extraBed, model);
+        }
+        signIn(servletRequest, customer);
 
         model.addAttribute("customer", customer);
         model.addAttribute("room", room);
@@ -195,11 +218,15 @@ public class CustomerController {
             @RequestParam String email,
             @RequestParam String password,
             HttpServletRequest servletRequest,
+            HttpServletResponse response,
             Model model
     ) {
-        Customer customer = customerService.loginCustomer(email, password);
-        if (customer == null) {
-            model.addAttribute("loginError", "Fel användarnman eller lösen");
+        CustomerResponse customer;
+        try {
+            customer = customerClient.login(new LoginRequest(email, password));
+        } catch (ResponseStatusException exception) {
+            response.setStatus(exception.getStatusCode().value());
+            model.addAttribute("loginError", exception.getReason());
             model.addAttribute("title", "Välkommen till Hotellbokning");
             model.addAttribute("subtitle", "Sök lediga rum och boka");
             return "index";
@@ -208,31 +235,12 @@ public class CustomerController {
         return "redirect:/customers";
     }
 
-    @PostMapping("/delete")
-    public String deleteCustomer(@SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
-                                 HttpSession session, Model model) {
-        Customer active = customerService.getCustomerById(customerId);
-        if (active == null) {
-            return "redirect:/";
-        }
-        boolean deleted = customerService.deleteCustomer(active);
-
-        if (!deleted) {
-            List<Booking> currentBookings = bookingService.getBookingByCustomerId(active.getId());
-
-            model.addAttribute("customer", active);
-            model.addAttribute("bookings", currentBookings);
-            model.addAttribute("activeStatus", BookingStatus.ACTIVE);
-            model.addAttribute("deleteError", "Du har aktiva bokningar, du kan inte radera ditt konto");
-
-            return "customers";
-        }
-        model.addAttribute("successMessage", "Ditt konto har raderats");
-        model.addAttribute("title", "Välkommen till Hotellbokning");
-        model.addAttribute("subtitle", "Sök lediga rum och boka");
-        session.invalidate();
-        model.addAttribute("activeCustomer", null);
-        return "index";
+    @ExceptionHandler(ResponseStatusException.class)
+    public ModelAndView showCustomerError(ResponseStatusException exception) {
+        ModelAndView view = new ModelAndView("booking-result");
+        view.setStatus(exception.getStatusCode());
+        view.addObject("message", exception.getReason());
+        return view;
     }
 
     @GetMapping("/logout")
@@ -244,10 +252,10 @@ public class CustomerController {
         return "redirect:/";
     }
 
-    private void signIn(HttpServletRequest request, Customer customer) {
+    private void signIn(HttpServletRequest request, CustomerResponse customer) {
         HttpSession session = request.getSession();
         request.changeSessionId();
-        session.setAttribute(CUSTOMER_ID_SESSION_ATTRIBUTE, customer.getId());
+        session.setAttribute(CUSTOMER_ID_SESSION_ATTRIBUTE, customer.id());
     }
 }
 

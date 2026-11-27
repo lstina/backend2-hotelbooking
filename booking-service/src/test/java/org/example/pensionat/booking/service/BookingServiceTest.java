@@ -2,10 +2,7 @@ package org.example.pensionat.booking.service;
 
 import org.example.pensionat.booking.BookingStatus;
 import org.example.pensionat.booking.model.Booking;
-import org.example.pensionat.booking.model.CreateBookingRequest;
 import org.example.pensionat.booking.repository.BookingRepository;
-import org.example.pensionat.customer.model.Customer;
-import org.example.pensionat.error.NotFoundException;
 import org.example.pensionat.room.model.Room;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,7 +18,6 @@ import java.util.List;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -33,7 +29,6 @@ class BookingServiceTest {
 
     @InjectMocks
     private BookingService bookingService;
-    private Customer customer1 = new Customer();
     private Room room1 = new Room();
     private Booking booking1 = new Booking();
     private Booking booking2 = new Booking();
@@ -42,11 +37,9 @@ class BookingServiceTest {
 
     @BeforeEach
     void setUp() {
-        customer1 = new Customer(
-        );
         room1 = new Room();
         booking1 = new Booking(
-                customer1,
+                1L,
                 room1,
                 LocalDate.now(),
                 LocalDate.now().plusDays(4),
@@ -54,7 +47,7 @@ class BookingServiceTest {
                 BookingStatus.ACTIVE
         );
         booking2 = new Booking(
-                customer1,
+                1L,
                 room1,
                 LocalDate.now().plusDays(1),
                 LocalDate.now().plusDays(6),
@@ -63,7 +56,7 @@ class BookingServiceTest {
         );
 
         booking3 = new Booking(
-                customer1,
+                1L,
                 room1,
                 LocalDate.now().minusDays(10),
                 LocalDate.now().minusDays(1),
@@ -100,16 +93,4 @@ class BookingServiceTest {
         verify(bookingRepository).findAll();
     }
 
-//    @Test
-//    void throwExceptionWhenDateOverlap() {
-//
-//        CreateBookingRequest request = new CreateBookingRequest(
-//                customer1.getId(),
-//                room1.getId(),
-//                LocalDate.now().plusDays(2),
-//                LocalDate.now().plusDays(3),
-//                false
-//        );
-//        assertThrows(NotFoundException.class, () -> bookingService.createBooking(request));
-//    }
 }

@@ -32,7 +32,7 @@ HomeController {
 
         model.addAttribute(
                 "activeCustomer",
-                customerService.getCustomerById(customerId)
+                customerService.getCustomerForPublicPage(customerId)
         );
 
         return "index";

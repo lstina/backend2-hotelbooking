@@ -1,141 +1,55 @@
 package org.example.pensionat.customer.service;
 
-import org.example.pensionat.booking.repository.BookingRepository;
-import org.example.pensionat.customer.model.CreateCustomerRequest;
-import org.example.pensionat.customer.model.Customer;
-import org.example.pensionat.customer.repository.CustomerRepository;
-import org.example.pensionat.utils.encoder.Encoder;
-import org.junit.jupiter.api.BeforeEach;
+import org.example.pensionat.customer.client.CustomerClient;
+import org.example.pensionat.customer.model.CustomerResponse;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.Mockito.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class CustomerServiceTest {
 
     @Mock
-    private CustomerRepository customerRepository;
-
-    @Mock
-    private BookingRepository bookingRepository;
+    private CustomerClient customerClient;
 
     @InjectMocks
     private CustomerService customerService;
 
-    private Customer customer1 = new Customer();
-    private Customer customer2 = new Customer();
-    private List<Customer> fakeCustomers;
-
-    @BeforeEach
-    void setUp() {
-        customer1 = new Customer(
-                "Yayha",
-                "hussien",
-                "yahja@test.se",
-                "0701111111",
-                Encoder.hashPassword("hoppa")
-        );
-
-        customer2 = new Customer(
-                "klas",
-                "jensen",
-                "klasse@test.se",
-                "0701221111",
-                Encoder.hashPassword("loppa")
-        );
-
-        fakeCustomers = List.of(
-                customer1,
-                customer2
-        );
-    }
-
-
     @Test
-    void getAllCustomers_ShouldReturnAllCustomersFromRepository() {
-        // Arrange
-        when(customerRepository.findAll()).thenReturn(fakeCustomers);
-        //Act
-        when(customerRepository.findAll()).thenReturn(fakeCustomers);
+    void returnsCustomerFromCustomerService() {
+        CustomerResponse customer = new CustomerResponse(1L, "Test", "Kund", "kund@example.test", "0700000000");
+        when(customerClient.getCustomer(1L)).thenReturn(customer);
 
-        List<Customer> result = customerService.getAllCustomers();
-        //assert
-        assertThat(result)
-                .hasSize(2)
-                .containsExactly(customer1, customer2);
-
-        assertThat(result.get(0).getFirstName()).isEqualTo("Yayha");
-
-        verify(customerRepository).findAll();
-
-        verifyNoMoreInteractions(customerRepository);
-
-        verifyNoMoreInteractions(bookingRepository);
-
+        assertSame(customer, customerService.getCustomerById(1L));
     }
 
     @Test
-    void shouldLoginCustomerWithCorrectPassword() {
+    void doesNotLookUpCustomerForGuest() {
+        assertNull(customerService.getCustomerById(null));
 
-        when(customerRepository.findByEmail("yahja@test.se")).thenReturn(customer1);
-
-        Customer result = customerService.loginCustomer(
-                "yahja@test.se",
-                "hoppa"
-        );
-
-        assertSame(customer1, result);
-
-        verify(customerRepository).findByEmail("yahja@test.se");
+        verifyNoInteractions(customerClient);
     }
 
     @Test
-    void shouldNotLoginCustomerWithWrongPassword() {
+    void returnsNullWhenCustomerNoLongerExists() {
+        when(customerClient.getCustomer(1L)).thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        when(customerRepository.findByEmail("yahja@test.se")).thenReturn(customer1);
-
-        Customer result = customerService.loginCustomer(
-                "yahja@test.se",
-                "hoppaFEL"
-        );
-
-        assertNull(result);
-
-        verify(customerRepository).findByEmail("yahja@test.se");
+        assertNull(customerService.getCustomerById(1L));
     }
 
     @Test
-    void testForCreateCustomer() {
-        CreateCustomerRequest request =
-                new CreateCustomerRequest(
-                        "Jens",
-                        "Kodbengtsson",
-                        "kodarjesse@mail.com",
-                        "070132546",
-                        "loppa"
-                );
-        Customer savedCustomer = new Customer(
-                request.firstName(),
-                request.lastName(),
-                request.email(),
-                request.phoneNumber(),
-                request.password()
-        );
+    void publicPageCanBeShownWhenCustomerServiceIsUnavailable() {
+        when(customerClient.getCustomer(1L)).thenThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE));
 
-        when(customerRepository.save(any(Customer.class)))
-                .thenReturn(savedCustomer);
-        Customer result = customerService.createCustomer(request);
-        assertThat(result.getFirstName()).isEqualTo("Jens");
-        verify(customerRepository)
-                .save(any(Customer.class));
+        assertNull(customerService.getCustomerForPublicPage(1L));
     }
 }

@@ -1,9 +1,10 @@
 package org.example.pensionat.booking.controller;
 
+import jakarta.servlet.http.HttpServletResponse;
 import org.example.pensionat.booking.model.Booking;
 import org.example.pensionat.booking.model.CreateBookingRequest;
 import org.example.pensionat.booking.service.BookingService;
-import org.example.pensionat.customer.model.Customer;
+import org.example.pensionat.customer.model.CustomerResponse;
 import org.example.pensionat.customer.service.CustomerService;
 import org.example.pensionat.room.model.Room;
 import org.example.pensionat.room.service.RoomService;
@@ -11,6 +12,7 @@ import org.example.pensionat.room.service.RoomService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 
@@ -39,10 +41,18 @@ public class BookingController {
             @RequestParam String endDate,
             @RequestParam(defaultValue = "false") boolean extraBed,
             @SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
+            HttpServletResponse response,
             Model model
     ) {
 
-        Customer activeCustomer = customerService.getCustomerById(customerId);
+        CustomerResponse activeCustomer;
+        try {
+            activeCustomer = customerService.getCustomerById(customerId);
+        } catch (ResponseStatusException exception) {
+            response.setStatus(exception.getStatusCode().value());
+            model.addAttribute("message", exception.getReason());
+            return "booking-result";
+        }
 
         model.addAttribute("roomId", roomId);
         model.addAttribute("startDate", startDate);
@@ -79,9 +89,7 @@ public class BookingController {
             Model model
     ) {
 
-        Customer activeCustomer = customerService.getCustomerById(customerId);
-
-        if (activeCustomer == null) {
+        if (customerId == null) {
             model.addAttribute("roomId", roomId);
             model.addAttribute("startDate", startDate);
             model.addAttribute("endDate", endDate);
@@ -91,7 +99,7 @@ public class BookingController {
 
         CreateBookingRequest request =
                 new CreateBookingRequest(
-                        activeCustomer.getId(),
+                        customerId,
                         roomId,
                         startDate,
                         endDate,
