@@ -5,6 +5,7 @@ import org.example.pensionat.booking.BookingStatus;
 import org.example.pensionat.booking.model.Booking;
 import org.example.pensionat.booking.model.CreateBookingRequest;
 import org.example.pensionat.booking.repository.BookingRepository;
+import org.example.pensionat.customer.client.CustomerClient;
 import org.example.pensionat.error.BadRequestException;
 import org.example.pensionat.error.NotFoundException;
 import org.example.pensionat.room.RoomType;
@@ -28,10 +29,12 @@ public class BookingService {
 
     private final BookingRepository bookingRepository;
     private final RoomRepository roomRepository;
+    private final CustomerClient customerClient;
 
-    public BookingService(BookingRepository bookingRepository, RoomRepository roomRepository) {
+    public BookingService(BookingRepository bookingRepository, RoomRepository roomRepository, CustomerClient customerClient) {
         this.bookingRepository = bookingRepository;
         this.roomRepository = roomRepository;
+        this.customerClient = customerClient;
     }
 
     public List<Booking> getAllBookings() {
@@ -61,6 +64,7 @@ public class BookingService {
         validateBookingDates(request.startDate(), request.endDate());
         validateRoomAvailability(request.roomId(), request.startDate(), request.endDate(), null);
         validateExtraBed(room, request.extraBed());
+        customerClient.getCustomer(request.customerId());
 
         Booking booking = new Booking(request.customerId(), room, request.startDate(), request.endDate(), request.extraBed(), BookingStatus.ACTIVE);
 

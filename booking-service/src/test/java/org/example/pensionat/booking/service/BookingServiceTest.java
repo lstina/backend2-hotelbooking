@@ -2,22 +2,34 @@ package org.example.pensionat.booking.service;
 
 import org.example.pensionat.booking.BookingStatus;
 import org.example.pensionat.booking.model.Booking;
+import org.example.pensionat.booking.model.CreateBookingRequest;
 import org.example.pensionat.booking.repository.BookingRepository;
+import org.example.pensionat.customer.client.CustomerClient;
+import org.example.pensionat.customer.model.CustomerResponse;
+import org.example.pensionat.room.RoomType;
 import org.example.pensionat.room.model.Room;
+import org.example.pensionat.room.repository.RoomRepository;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -26,6 +38,12 @@ class BookingServiceTest {
 
     @Mock
     private BookingRepository bookingRepository;
+
+    @Mock
+    private RoomRepository roomRepository;
+
+    @Mock
+    private CustomerClient customerClient;
 
     @InjectMocks
     private BookingService bookingService;
@@ -91,6 +109,55 @@ class BookingServiceTest {
         assertThat(results, Matchers.contains(booking1, booking2, booking3));
 
         verify(bookingRepository).findAll();
+    }
+
+    @Test
+    void savesBookingAfterCheckingCustomer() {
+        CreateBookingRequest request = validBookingRequest();
+        when(customerClient.getCustomer(request.customerId()))
+                .thenReturn(new CustomerResponse(1L, "Test", "Kund", "kund@example.test", "0700000000"));
+        when(bookingRepository.save(any(Booking.class))).thenAnswer(call -> call.getArgument(0));
+
+        Booking booking = bookingService.createBooking(request);
+
+        assertEquals(1L, booking.getCustomerId());
+        InOrder order = inOrder(customerClient, bookingRepository);
+        order.verify(customerClient).getCustomer(request.customerId());
+        order.verify(bookingRepository).save(booking);
+    }
+
+    @Test
+    void doesNotSaveBookingWhenCustomerIsMissing() {
+        CreateBookingRequest request = validBookingRequest();
+        when(customerClient.getCustomer(request.customerId()))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> bookingService.createBooking(request));
+
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+        verify(bookingRepository, never()).save(any(Booking.class));
+    }
+
+    @Test
+    void doesNotSaveBookingWhenCustomerServiceIsUnavailable() {
+        CreateBookingRequest request = validBookingRequest();
+        when(customerClient.getCustomer(request.customerId()))
+                .thenThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> bookingService.createBooking(request));
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, exception.getStatusCode());
+        verify(bookingRepository, never()).save(any(Booking.class));
+    }
+
+    private CreateBookingRequest validBookingRequest() {
+        Room room = new Room(RoomType.SINGLE, "101", "Test", 500);
+        room.setId(2L);
+        when(roomRepository.findById(room.getId())).thenReturn(Optional.of(room));
+        return new CreateBookingRequest(1L, room.getId(), LocalDate.now().plusDays(1),
+                LocalDate.now().plusDays(3), false);
     }
 
 }

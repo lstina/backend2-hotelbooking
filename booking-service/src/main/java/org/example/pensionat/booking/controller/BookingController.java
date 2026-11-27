@@ -86,6 +86,7 @@ public class BookingController {
             @RequestParam LocalDate endDate,
             @RequestParam(defaultValue = "false") boolean extraBed,
             @SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId,
+            HttpServletResponse response,
             Model model
     ) {
 
@@ -106,7 +107,13 @@ public class BookingController {
                         extraBed
                 );
 
-        bookingService.createBooking(request);
+        try {
+            bookingService.createBooking(request);
+        } catch (ResponseStatusException exception) {
+            response.setStatus(exception.getStatusCode().value());
+            model.addAttribute("message", exception.getReason());
+            return "booking-result";
+        }
 
         model.addAttribute(
                 "message",
