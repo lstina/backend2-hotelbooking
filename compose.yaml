@@ -1,0 +1,79 @@
+name: backend2-hotelbooking
+
+services:
+  booking-service:
+    build: ./booking-service
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://booking-db:3306/backend2_booking
+      SPRING_DATASOURCE_USERNAME: backend2_booking_app
+      SPRING_DATASOURCE_PASSWORD: ${BOOKING_DB_PASSWORD:?Ange BOOKING_DB_PASSWORD i .env}
+      CUSTOMER_SERVICE_URL: http://customer-service:8082
+    depends_on:
+      booking-db:
+        condition: service_healthy
+    restart: "no"
+
+  customer-service:
+    build: ./customer-service
+    ports:
+      - "127.0.0.1:8082:8082"
+    environment:
+      PORT: "8082"
+      SPRING_DATASOURCE_URL: jdbc:mysql://customer-db:3306/backend2_customer
+      SPRING_DATASOURCE_USERNAME: backend2_customer_app
+      SPRING_DATASOURCE_PASSWORD: ${CUSTOMER_DB_PASSWORD:?Ange CUSTOMER_DB_PASSWORD i .env}
+      BOOKING_SERVICE_URL: http://booking-service:8080
+    depends_on:
+      customer-db:
+        condition: service_healthy
+    restart: "no"
+
+  booking-db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: backend2_booking
+      MYSQL_USER: backend2_booking_app
+      MYSQL_PASSWORD: ${BOOKING_DB_PASSWORD:?Ange BOOKING_DB_PASSWORD i .env}
+      MYSQL_ROOT_PASSWORD: ${BOOKING_DB_ROOT_PASSWORD:?Ange BOOKING_DB_ROOT_PASSWORD i .env}
+    volumes:
+      - booking-data:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=TCP -h 127.0.0.1
+          -u "$$MYSQL_USER" -D "$$MYSQL_DATABASE" --silent
+          -e "SELECT 1" > /dev/null 2>&1
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    restart: "no"
+
+  customer-db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: backend2_customer
+      MYSQL_USER: backend2_customer_app
+      MYSQL_PASSWORD: ${CUSTOMER_DB_PASSWORD:?Ange CUSTOMER_DB_PASSWORD i .env}
+      MYSQL_ROOT_PASSWORD: ${CUSTOMER_DB_ROOT_PASSWORD:?Ange CUSTOMER_DB_ROOT_PASSWORD i .env}
+    volumes:
+      - customer-data:/var/lib/mysql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          MYSQL_PWD="$$MYSQL_PASSWORD" mysql --protocol=TCP -h 127.0.0.1
+          -u "$$MYSQL_USER" -D "$$MYSQL_DATABASE" --silent
+          -e "SELECT 1" > /dev/null 2>&1
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    restart: "no"
+
+volumes:
+  booking-data:
+  customer-data:
