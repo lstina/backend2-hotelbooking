@@ -1,7 +1,36 @@
 # Backend 2 – Hotellbokning
 
-Projektet bygger vidare på gruppens befintliga hotellbokningssystem från Backend 1. Utgångsversionen exporterades från commit `4279803333fa5099b77faefb88912c2c7d9f6a60` den 28 maj 2026 utan att ta med tidigare Git-historik.
+Projektet bygger vidare på gruppens hotellbokningssystem från Backend 1. I Backend 2 är systemet uppdelat i två tjänster med varsin MySQL-databas. Utgångsversionen exporterades från commit `4279803333fa5099b77faefb88912c2c7d9f6a60` den 28 maj 2026 utan att ta med tidigare Git-historik.
 
-Databaskonfigurationen har säkrats genom att användarnamn och lösenord läses från miljövariablerna `SPRING_DATASOURCE_USERNAME` och `SPRING_DATASOURCE_PASSWORD`. Databasens adress kan anges med `SPRING_DATASOURCE_URL`.
+## Tjänsterna
 
-Använd en separat utvecklingsdatabas. Applikationen får inte startas mot den befintliga lokala databasen. Hantera demokundernas lösenord före publik driftsättning.
+- **Bokningstjänsten** ansvarar för webbgränssnittet, rumssökning och bokningar. Den sparar rum och bokningar i `backend2_booking`. En bokning sparar kundens id.
+- **Kundtjänsten** ansvarar för registrering, inloggning, profiländring och kontoradering. Den sparar kunduppgifter i `backend2_customer` och hashar lösenord med BCrypt.
+
+Bokningstjänsten använder kundtjänstens REST-API för kundärenden och kontrollerar att kunden finns innan en bokning sparas. Innan ett konto raderas frågar kundtjänsten bokningstjänsten via REST om kunden har aktiva bokningar. Varje tjänst ansluter bara till sin egen databas.
+
+Projektet använder Java 25, Spring Boot, Spring Data JPA, Thymeleaf, MySQL 8.4, Maven och Docker Compose. Testerna använder JUnit och Mockito.
+
+## Starta lokalt
+
+1. Starta Docker Desktop eller en annan Docker-motor med Docker Compose.
+2. Kopiera `.env.example` till `.env` från projektroten med följande PowerShell-kommando.
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+3. Öppna `.env` och ersätt de fyra exempelvärdena med egna, unika lösenord. `.env` är Git-ignorerad.
+4. Starta båda tjänsterna och deras databaser från projektroten.
+
+   ```sh
+   docker compose up
+   ```
+
+5. Öppna [http://localhost:8080](http://localhost:8080) i webbläsaren när tjänsterna har startat. Kund-API:t nås lokalt på port `8082`. Databaserna använder egna Docker-volymer och har inga publicerade värdportar.
+
+Stoppa systemet med `Ctrl+C` i terminalen där det körs, eller kör `docker compose stop` från projektroten i en annan terminal. Databasinnehållet finns kvar i Docker-volymerna.
+
+## Tester
+
+För databastesterna behövs den separata MySQL-databasen `backend2_booking_test` på `localhost:3306` och användaren `backend2_booking_test_app` med behörighet enbart där. Ange `BACKEND2_BOOKING_TEST_DB_PASSWORD` i den lokala testmiljön och kör `./mvnw test` från `booking-service` (`.\mvnw.cmd test` i PowerShell). Integrationstesterna startar en egen HTTP-server och använder en mock för kundtjänsten.
