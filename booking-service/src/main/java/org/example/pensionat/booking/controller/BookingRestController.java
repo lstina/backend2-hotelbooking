@@ -15,7 +15,6 @@ import static org.example.pensionat.customer.service.CustomerService.CUSTOMER_ID
 
 @RestController
 @RequestMapping("/api/bookings")
-@CrossOrigin(origins = "*")
 public class BookingRestController {
 
     private final BookingService bookingService;
@@ -37,8 +36,12 @@ public class BookingRestController {
     }
 
     @GetMapping
-    public List<Booking> getAllBookings() {
-        return bookingService.getAllBookings();
+    public List<Booking> getCustomerBookings(
+            @SessionAttribute(name = CUSTOMER_ID_SESSION_ATTRIBUTE, required = false) Long customerId) {
+        if (customerId == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Du måste logga in");
+        }
+        return bookingService.getBookingByCustomerId(customerId);
     }
 
     @GetMapping("/customers/{customerId}/active")

@@ -37,10 +37,6 @@ public class BookingService {
         this.customerClient = customerClient;
     }
 
-    public List<Booking> getAllBookings() {
-        return bookingRepository.findAll();
-    }
-
     public List<Booking> getBookingByCustomerId(long customerId) {
         return bookingRepository.findByCustomerId(customerId);
     }

@@ -100,15 +100,16 @@ class BookingServiceTest {
     }
 
     @Test
-    void getAllBookings() {
+    void getBookingsForCustomer() {
 
-        when(bookingRepository.findAll()).thenReturn(bookingList);
-        List<Booking> results = bookingService.getAllBookings();
+        long customerId = 1L;
+        when(bookingRepository.findByCustomerId(customerId)).thenReturn(bookingList);
+        List<Booking> results = bookingService.getBookingByCustomerId(customerId);
         assertNotNull(results);
         assertEquals(3, results.size());
         assertThat(results, Matchers.contains(booking1, booking2, booking3));
 
-        verify(bookingRepository).findAll();
+        verify(bookingRepository).findByCustomerId(customerId);
     }
 
     @Test
