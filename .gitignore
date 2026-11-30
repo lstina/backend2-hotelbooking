@@ -10,6 +10,7 @@ target/
 *.env
 *.env.local
 !.env.example
+application-local.properties
 
 
 ### STS ###
@@ -23,6 +24,7 @@ target/
 
 ### IntelliJ IDEA ###
 .idea
+.run/
 *.iws
 *.iml
 *.ipr
