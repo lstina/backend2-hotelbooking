@@ -31,6 +31,12 @@ Projektet använder Java 25, Spring Boot, Spring Data JPA, Thymeleaf, MySQL 8.4,
 
 Stoppa systemet med `Ctrl+C` i terminalen där det körs, eller kör `docker compose stop` från projektroten i en annan terminal. Databasinnehållet finns kvar i Docker-volymerna.
 
+## Drift på Railway
+
+Bokningstjänsten (`booking-service`) och dess MySQL-databas är driftsatta på Railway. Startsidan och rumssökningen kan testas via [bokningstjänstens publika adress](https://booking-service-production-9fb96f74.up.railway.app).
+
+Kundtjänsten (`customer-service`) är inte driftsatt på Railway. Hela systemet, inklusive registrering, inloggning och bokning, körs lokalt med Docker Compose enligt instruktionerna ovan.
+
 ## Tester
 
 För att köra testerna behövs JDK 25 och en separat MySQL-databas på `localhost:3306`.
