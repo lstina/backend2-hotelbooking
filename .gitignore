@@ -1,6 +1,5 @@
 HELP.md
 target/
-.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
 
@@ -10,8 +9,9 @@ target/
 *.env
 *.env.local
 !.env.example
-application-local.properties
+application-local.*
 
+~WRL*.tmp
 
 ### STS ###
 .apt_generated

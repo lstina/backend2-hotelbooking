@@ -33,4 +33,22 @@ Stoppa systemet med `Ctrl+C` i terminalen där det körs, eller kör `docker com
 
 ## Tester
 
-För databastesterna behövs den separata MySQL-databasen `backend2_booking_test` på `localhost:3306` och användaren `backend2_booking_test_app` med behörighet enbart där. Ange `BACKEND2_BOOKING_TEST_DB_PASSWORD` i den lokala testmiljön och kör `./mvnw test` från `booking-service` (`.\mvnw.cmd test` i PowerShell). Integrationstesterna startar en egen HTTP-server och använder en mock för kundtjänsten.
+För att köra testerna behövs JDK 25 och en separat MySQL-databas på `localhost:3306`.
+
+Databasen ska heta `backend2_booking_test` och användaren `backend2_booking_test_app` ska ha behörighet enbart till den databasen. Testdatabasen skapas inte av Docker Compose.
+
+Ange `BACKEND2_BOOKING_TEST_DB_PASSWORD` som miljövariabel och kör följande kommando från katalogen `booking-service`.
+
+Windows (PowerShell):
+
+```powershell
+.\mvnw.cmd test
+```
+
+Linux och macOS:
+
+```sh
+sh ./mvnw test
+```
+
+Integrationstesterna startar en egen HTTP-server och använder en mock för kundtjänsten.

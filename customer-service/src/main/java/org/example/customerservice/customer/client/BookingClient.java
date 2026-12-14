@@ -41,7 +41,7 @@ public class BookingClient {
             String body = response.getBody();
             if (response.getStatusCode() == HttpStatus.OK && contentType != null
                     && MediaType.APPLICATION_JSON.isCompatibleWith(contentType) && body != null) {
-                // JSON tillåter bara mellanslag, tabb, radmatning och vagnretur runt värdet.
+                // Tillåter blanktecken före och efter true eller false.
                 if (body.matches("[ \t\r\n]*true[ \t\r\n]*")) {
                     return true;
                 }
